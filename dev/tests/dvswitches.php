@@ -26,6 +26,8 @@ $loader->addNamespace('Modules\\VMwareMonitoring', [dirname(__DIR__, 2)]);
 $loader->register();
 use Modules\VMwareMonitoring\Includes\VMwareCollector as Collector;
 use Modules\VMwareMonitoring\Includes\VMwareTabRenderer as Renderer;
+// Fixture items already contain values. Keep the live history manager out of this test.
+class Manager {}
 class API {
 	public static array $items = [];
 	public static array $rules = [];

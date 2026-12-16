@@ -23,6 +23,7 @@ class Pager extends \CPagerHelper {
 	}
 
 	public static function ajax(array $data, string $attribute): \CDiv {
+		$modern = defined('ZBX_STYLE_PAGER_CONTAINER');
 		$total = max(0, (int) $data['total']);
 		$per_page = max(1, (int) $data['per_page']);
 		$pages = max(1, (int) ceil($total / $per_page));
@@ -40,7 +41,7 @@ class Pager extends \CPagerHelper {
 			for ($number = $start_page; $number <= $end_page; $number++) {
 				$item = $link((string) $number, $number, $number === $page
 					? _s('Go to page %1$s, current page', $number) : _s('Go to page %1$s', $number));
-				if ($number === $page) { $item->addClass(ZBX_STYLE_PAGING_SELECTED)->setAttribute('aria-current', 'true'); }
+				if ($number === $page) { $item->addClass($modern ? ZBX_STYLE_SELECTED : ZBX_STYLE_PAGING_SELECTED)->setAttribute('aria-current', 'true'); }
 				$links[] = $item;
 			}
 			if ($page < $pages) { $links[] = $link((new \CSpan())->addClass(ZBX_STYLE_ARROW_RIGHT), $page + 1,
@@ -50,7 +51,7 @@ class Pager extends \CPagerHelper {
 		$stats = $pages === 1 ? _s('Displaying %1$s of %2$s found', $total, $total)
 			: _s('Displaying %1$s to %2$s of %3$s found', $start + 1, min($total, $start + $per_page), $total);
 		return (new \CDiv((new \CTag('nav', true, [$links, (new \CDiv($stats))->addClass(ZBX_STYLE_TABLE_STATS)]))
-			->addClass(ZBX_STYLE_PAGING_BTN_CONTAINER)->setAttribute('role', 'navigation')
-			->setAttribute('aria-label', _x('Pager', 'page navigation'))))->addClass(ZBX_STYLE_TABLE_PAGING);
+			->addClass($modern ? ZBX_STYLE_PAGER_CONTAINER : ZBX_STYLE_PAGING_BTN_CONTAINER)->setAttribute('role', 'navigation')
+			->setAttribute('aria-label', _x('Pager', 'page navigation'))))->addClass($modern ? ZBX_STYLE_PAGER : ZBX_STYLE_TABLE_PAGING);
 	}
 }

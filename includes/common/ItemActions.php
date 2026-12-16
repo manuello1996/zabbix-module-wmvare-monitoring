@@ -5,8 +5,11 @@ namespace Modules\VMwareMonitoring\Includes\Common;
 class ItemActions {
 	/** Install the parent-page handlers and common native-menu visibility policy. */
 	public static function init(\CView $view): void {
-		foreach (['multilineinput.js', 'items.js', 'class.tagfilteritem.js'] as $file) {
-			if (!in_array($file, $view->getJsFiles(), true)) { $view->addJsFile($file); }
+		// Zabbix 8 includes these scripts in the default jsLoader bundle.
+		if ((int) ZABBIX_VERSION < 8) {
+			foreach (['multilineinput.js', 'items.js', 'class.tagfilteritem.js'] as $file) {
+				if (!in_array($file, $view->getJsFiles(), true)) { $view->addJsFile($file); }
+			}
 		}
 		(new \CScriptTag('window.VMwareCommon.ItemActions.install('.json_encode(self::options(),
 			JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT).');'))
