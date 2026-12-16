@@ -54,10 +54,7 @@ class CControllerVMwareListData extends CController {
 		$sort = (string) $this->getInput('sort', 'vcenter');
 		$sortorder = (string) $this->getInput('sortorder', ZBX_SORT_UP);
 		$force_refresh = $this->hasInput('force_vcenter_refresh');
-		$vcenter_hostids = VMwareCollector::findVCenterHostids(
-			$groupids ?: null,
-			$force_refresh
-		);
+		$vcenter_hostids = VMwareCollector::findVCenterHostids($groupids ?: null, $force_refresh);
 		if ($force_refresh) {
 			VMwareCollector::clearTopologyCaches($vcenter_hostids);
 			VMwareCollector::clearSessionDataCache();

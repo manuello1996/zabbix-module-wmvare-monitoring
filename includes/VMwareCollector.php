@@ -10,6 +10,9 @@ use CSettingsHelper;
 use CWebUser;
 use DB;
 use Manager;
+use Modules\VMwareMonitoring\Includes\Common\LatestValues;
+
+require_once __DIR__.'/common/bootstrap.php';
 
 class VMwareCollector {
 	public const VCENTER_KEYS = [
@@ -67,9 +70,15 @@ class VMwareCollector {
 		return (int) ($item['lastclock'] ?? 0) >= $minimum_clock;
 	}
 
-	public static function findVCenterHostids(?array $groupids = null, bool $refresh = false): array {
-		$groupids = $groupids === null ? null : array_values(array_unique(array_map('strval', $groupids)));
+	public static function findVCenterHostids(?array $groupids = null, bool $refresh = false,
+			?array &$selected_groups = null): array {
 		if ($groupids !== null) {
+			// Cache the expanded scope, while the picker keeps only explicit selections.
+			$groupids = getSubGroups($groupids, $selected_groups);
+			if (!$groupids) {
+				return [];
+			}
+			$groupids = array_map('strval', $groupids);
 			sort($groupids, SORT_STRING);
 		}
 		$cache_key = self::VCENTER_HOSTIDS_CACHE_PROFILE.'.'.hash('sha1', json_encode($groupids));
@@ -141,7 +150,7 @@ class VMwareCollector {
 			return $result;
 		}
 
-		$items = API::Item()->get([
+		$items = LatestValues::get([
 			'output' => ['itemid', 'hostid', 'key_', 'lastvalue', 'lastclock'],
 			'hostids' => array_keys($hosts),
 			'filter' => ['key_' => array_keys(self::VCENTER_KEYS)],
@@ -780,7 +789,7 @@ class VMwareCollector {
 			'output' => ['itemid', 'state', 'error'], 'hostids' => [$vcenter_hostid],
 			'filter' => ['key_' => 'vmware.dvswitch.discovery[{$VMWARE.URL}]'], 'monitored' => true
 		]) ?: [];
-		$items = API::Item()->get([
+		$items = LatestValues::get([
 			'output' => ['itemid', 'key_', 'lastvalue', 'lastclock', 'state', 'error'],
 			'hostids' => [$vcenter_hostid], 'monitored' => true,
 			'search' => ['key_' => 'vmware.dvswitch.'], 'startSearch' => true,
@@ -822,7 +831,7 @@ class VMwareCollector {
 	}
 
 	public static function distributedSwitchDetail(string $vcenter_hostid, string $uuid): ?array {
-		$items = API::Item()->get([
+		$items = LatestValues::get([
 			'output' => ['itemid', 'key_', 'lastvalue', 'lastclock', 'state', 'error'],
 			'hostids' => [$vcenter_hostid], 'monitored' => true,
 			'search' => ['key_' => 'vmware.dvswitch.fetchports.get['], 'startSearch' => true,
@@ -872,7 +881,7 @@ class VMwareCollector {
 		if ($host_ids) { $requests['host_inventory'] = [VMwareDvswitch::HOST_INVENTORY_KEY, $host_ids]; }
 		if (!$requests) { return $result; }
 		$keys = array_column(array_values($requests), 0);
-		$items = API::Item()->get([
+		$items = LatestValues::get([
 			'output' => ['itemid', 'key_', 'lastvalue', 'lastclock', 'state', 'error'],
 			'hostids' => [$vcenter_hostid], 'monitored' => true,
 			'filter' => ['key_' => count($keys) === 1 ? $keys[0] : $keys]
@@ -931,7 +940,7 @@ class VMwareCollector {
 		$vm_metrics = self::itemsByKeys(array_keys($topology['vms']), [
 			'vmware.vm.cluster.name[{$VMWARE.URL},{$VMWARE.VM.UUID}]' => 'cluster'
 		]);
-		$status_items = API::Item()->get([
+		$status_items = LatestValues::get([
 			'output' => ['itemid', 'name', 'lastvalue', 'lastclock'],
 			'selectTags' => ['tag', 'value'],
 			'hostids' => [$vcenter_hostid],
@@ -1045,7 +1054,7 @@ class VMwareCollector {
 		$cluster_triggerids = [];
 		$cluster_exists = $is_standalone && (bool) $hypervisors;
 		if (!$is_standalone) {
-			$status_items = API::Item()->get([
+			$status_items = LatestValues::get([
 				'output' => ['itemid', 'lastvalue', 'lastclock'],
 				'selectTags' => ['tag', 'value'],
 				'selectTriggers' => ['triggerid'],
@@ -1181,7 +1190,7 @@ class VMwareCollector {
 
 		$sensor_summary = ['total' => 0, 'states' => [], 'types' => []];
 		if ($hypervisors) {
-			$sensor_items = API::Item()->get([
+			$sensor_items = LatestValues::get([
 				'output' => ['key_', 'lastvalue', 'lastclock'],
 				'selectTags' => ['tag', 'value'],
 				'hostids' => array_keys($hypervisors),
@@ -1225,7 +1234,7 @@ class VMwareCollector {
 				'perf:"clusterServices/effectivecpu[average]"',
 				'perf:"clusterServices/effectivemem[average]"'
 			];
-			$native_items = API::Item()->get([
+			$native_items = LatestValues::get([
 				'output' => ['itemid', 'name', 'key_', 'lastvalue', 'lastclock', 'state', 'error', 'units'],
 				'selectTags' => ['tag', 'value'],
 				'hostids' => [$vcenter_hostid],
@@ -1373,7 +1382,7 @@ class VMwareCollector {
 		$result = ['serial_number' => null, 'bios_uuid' => null];
 		// Serial number discovery substitutes the UUID into the item key.
 		// Match the key prefix on this host rather than the unresolved prototype key.
-		$items = API::Item()->get([
+		$items = LatestValues::get([
 			'output' => ['itemid', 'key_', 'lastvalue', 'lastclock', 'state'],
 			'hostids' => [$hostid],
 			'search' => ['key_' => 'vmware.hv.hw.'],
@@ -1421,7 +1430,7 @@ class VMwareCollector {
 			return [];
 		}
 
-		$items = API::Item()->get([
+		$items = LatestValues::get([
 			'output' => ['itemid', 'hostid', 'name', 'lastvalue', 'lastclock'],
 			'selectTriggers' => ['triggerid', 'priority'],
 			'hostids' => array_keys($vcenters),
@@ -1466,12 +1475,12 @@ class VMwareCollector {
 				'triggerid', 'description', 'priority', 'value', 'status', 'lastchange'
 			];
 		}
-		$items = API::Item()->get($options) ?: [];
+		$items = LatestValues::get($options) ?: [];
 
 		$raw_sensors = [];
 		$compact_sensors = [];
 		$raw_items = $include_readings
-			? (API::Item()->get([
+			? (LatestValues::get([
 				'output' => ['key_', 'lastvalue', 'lastclock'],
 				'hostids' => [$hostid],
 				'search' => ['key_' => 'vmware.hv.sensors.'],
@@ -1606,7 +1615,7 @@ class VMwareCollector {
 			$result[$hostid] = $empty;
 		}
 
-		$items = API::Item()->get([
+		$items = LatestValues::get([
 			'output' => ['hostid', 'itemid', 'key_', 'lastvalue', 'lastclock', 'value_type'],
 			'hostids' => $hostids,
 			'filter' => ['key_' => array_keys($key_map)],
@@ -1632,7 +1641,7 @@ class VMwareCollector {
 			return [];
 		}
 
-		$items = API::Item()->get([
+		$items = LatestValues::get([
 			'output' => ['hostid', 'itemid', 'name', 'key_', 'lastvalue', 'lastclock'],
 			'selectTags' => ['tag', 'value'],
 			'hostids' => $hypervisor_hostids,

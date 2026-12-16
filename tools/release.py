@@ -16,6 +16,7 @@ import zipfile
 from pathlib import Path
 
 GENERATED = {
+    "templates/LatestValues.php.in": "includes/common/LatestValues.php",
     "templates/Formatting.php.in": "includes/common/Formatting.php",
     "templates/LocationHierarchy.php.in": "includes/common/LocationHierarchy.php",
     "templates/LocationRows.php.in": "includes/common/LocationRows.php",

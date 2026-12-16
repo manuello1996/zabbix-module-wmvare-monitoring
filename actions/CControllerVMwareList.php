@@ -81,7 +81,10 @@ class CControllerVMwareList extends CController {
 
 		$response = new CControllerResponseData([
 			'filter' => [
-				'groups' => array_values($groups),
+				'groups' => array_map(
+					static fn(array $group): array => ['id' => $group['groupid'], 'name' => $group['name']],
+					array_values($groups)
+				),
 				'hosts' => array_map(
 					static fn(array $host): array => ['id' => $host['hostid'], 'name' => $host['name']],
 					array_values($selected_hosts)

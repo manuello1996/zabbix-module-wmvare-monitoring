@@ -57,18 +57,9 @@ class CControllerVMwareView extends CController {
 
 		$groupids = CProfile::getArray(self::PROFILE_GROUPIDS, []);
 		$hostid = (string) CProfile::get(self::PROFILE_HOSTID, '');
-		$groups = $groupids
-			? API::HostGroup()->get([
-				'output' => ['groupid', 'name'],
-				'groupids' => $groupids,
-				'preservekeys' => true
-			]) ?: []
-			: [];
-
+		$groups = [];
 		$force_refresh = $this->hasInput('force_vcenter_refresh');
-		$vcenter_hostids = VMwareCollector::findVCenterHostids(
-			$groups ? array_keys($groups) : null, $force_refresh
-		);
+		$vcenter_hostids = VMwareCollector::findVCenterHostids($groupids ?: null, $force_refresh, $groups);
 		// Resolve settings before obtaining the shared API::Host() wrapper.
 		$search_limit = CSettingsHelper::get(CSettingsHelper::SEARCH_LIMIT);
 
@@ -83,7 +74,7 @@ class CControllerVMwareView extends CController {
 			]) ?: [];
 		}
 
-		if ($hostid !== '' && !isset($hosts[$hostid])) {
+		if ($hostid !== '' && !in_array($hostid, $vcenter_hostids, true)) {
 			$hostid = '';
 		}
 
