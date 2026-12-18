@@ -32,6 +32,7 @@ class VMwareCollector {
 		'vmware.hv.vm.num[{$VMWARE.URL},{$VMWARE.HV.UUID}]' => 'vm_count',
 		'vmware.hv.uptime[{$VMWARE.URL},{$VMWARE.HV.UUID}]' => 'uptime',
 		'vmware.hv.version[{$VMWARE.URL},{$VMWARE.HV.UUID}]' => 'version',
+		'vmware.hv.fullname[{$VMWARE.URL},{$VMWARE.HV.UUID}]' => 'fullname',
 		'vmware.hv.hw.vendor[{$VMWARE.URL},{$VMWARE.HV.UUID}]' => 'vendor',
 		'vmware.hv.hw.model[{$VMWARE.URL},{$VMWARE.HV.UUID}]' => 'model'
 	];
@@ -590,6 +591,7 @@ class VMwareCollector {
 			'vms' => ['vm_count'],
 			'uptime' => ['uptime'],
 			'version' => ['version'],
+			'build' => ['fullname'],
 			default => []
 		} as $field) {
 			$key = array_search($field, self::HYPERVISOR_KEYS, true);
@@ -1787,6 +1789,8 @@ class VMwareCollector {
 			'vms' => $metrics['vm_count'] !== null ? (float) $metrics['vm_count'] : null,
 			'uptime' => $metrics['uptime'] !== null ? (float) $metrics['uptime'] : null,
 			'version' => ($metrics['version'] ?? '') !== '' ? (string) $metrics['version'] : null,
+			'build' => ($build = VMwareFormatter::buildNumber($metrics['fullname'] ?? null)) !== null
+				? (int) $build : null,
 			default => $host['name']
 		};
 	}

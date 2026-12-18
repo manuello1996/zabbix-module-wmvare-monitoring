@@ -99,6 +99,7 @@ $table = (new CTableInfo())
 		$sort_header(_('Health'), 'health'),
 		$sort_header(_('Problems'), 'problems'),
 		$sort_header(_('Version'), 'version'),
+		$sort_header(_('Build'), 'build'),
 		$sort_header(_('Hypervisors'), 'hypervisors'),
 		$sort_header(_('Virtual machines'), 'vms'),
 		$sort_header(_('Unique datastores'), 'datastores'),
@@ -114,7 +115,7 @@ foreach ($data['vcenters'] as $vcenter) {
 		$group = $data['location_groups'][$key];
 		$table->addRow(LocationRows::header($group + $branches[$key],
 			sprintf(_('%1$s vCenters'), $group['vcenters']), [
-				$problemBadge($group['problems'], $group['problem_hostids']), '',
+				$problemBadge($group['problems'], $group['problem_hostids']), '', '',
 				(string) $group['hypervisors'], (string) $group['vms'], (string) $group['datastores'], ''
 			], 2, $data['location_groups']));
 	}
@@ -144,6 +145,8 @@ foreach ($data['vcenters'] as $vcenter) {
 			->addClass('vmware-monitoring-state-'.$health['kind']), $vcenter['metrics'], 'health'),
 		$problemBadge($vcenter['problems'], $vcenter['problem_hostids']),
 		I::value($vcenter['metrics']['version'] ?? '-', $vcenter['metrics'], 'version'),
+		I::value(VMwareFormatter::buildNumber($vcenter['metrics']['fullname'] ?? null) ?? '-',
+			$vcenter['metrics'], 'fullname'),
 		(string) $vcenter['hypervisors'],
 		(string) $vcenter['vms'],
 		(string) $vcenter['datastores'],

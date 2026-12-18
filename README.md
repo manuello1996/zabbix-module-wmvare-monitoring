@@ -8,9 +8,9 @@ Zabbix server or proxy collectors connect to vCenter.
 
 | View | Information and actions |
 |---|---|
-| vCenters | Health, version, inventory notes, problems and resource counts, with optional nested location groups. |
+| vCenters | Health, version, build number, inventory notes, problems and resource counts, with optional nested location groups. |
 | vCenter overview | Product information, discovered resources and the native Zabbix Problems table. |
-| Hypervisors | Placement, connection, health, problems, 24-hour CPU sparklines, memory, VM count, uptime and ESXi version. |
+| Hypervisors | Placement, connection, health, problems, 24-hour CPU sparklines, memory, VM count, uptime, ESXi version and build number. |
 | Discovered VMs | Notes, placement, power and runtime states, problems, CPU history, memory, storage, VMware Tools, snapshots and uptime. |
 | Clusters | Health and resource counts, with detail pages for capacity, utilization, configuration, sensors, problems and member hypervisors. |
 | Datastores | Unique datastores with expandable per-hypervisor capacity, free space, latency, IOPS and multipath measurements. |
@@ -26,9 +26,9 @@ no individual source-item menu.
 
 The main page opens with its filters and navigation, then fetches the selected tab in the
 background. Inactive main-page tabs load only when selected. Pagination, vCenter and Issues
-sorting, and manual refresh update the content without reloading the page. All eight vCenter
+sorting, and manual refresh update the content without reloading the page. All nine vCenter
 columns support ascending and descending sorting within each location group. Problems sort
-by event count, versions sort naturally, and unknown health states stay after known states.
+by event count, versions sort naturally, build numbers sort numerically, and unknown health states stay after known states.
 Automatic refresh is disabled by default throughout the module, independently of the
 Zabbix user's refresh preference. On the main page, enable **Auto-refresh** to opt in for
 that page visit; it uses the user's refresh interval (60 seconds if refresh is disabled).
@@ -147,6 +147,19 @@ own collapse state when a parent is reopened.
 
 Populate host inventory **Notes** (`{INVENTORY.NOTES}`) to display descriptive information
 in the vCenter and VM inventories and hypervisor details.
+
+### Build numbers
+
+The **Build** columns show the number after `build-` in the full product name, for example
+`24280767` from `VMware ESXi 8.0.3 build-24280767`. They use these items from the standard templates:
+
+| List | Item |
+|---|---|
+| vCenters | `vmware.fullname[{$VMWARE.URL}]` |
+| Hypervisors | `vmware.hv.fullname[{$VMWARE.URL},{$VMWARE.HV.UUID}]` |
+
+`vmware.fullname` describes the vCenter itself, so hypervisors need their own item. A missing
+item or a name without a build number displays `-`.
 
 ### Hardware sensors
 

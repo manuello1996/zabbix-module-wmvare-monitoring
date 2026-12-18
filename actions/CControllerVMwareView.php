@@ -30,7 +30,7 @@ class CControllerVMwareView extends CController {
 				'tab' => 'in overview,hypervisors,vms,datastores,dvswitches,clusters,alarms',
 				'page' => 'ge 1',
 				'search' => 'string',
-				'sort' => 'in name,cluster,cpu,memory,vms,uptime,version,total,free,attachments',
+				'sort' => 'in name,cluster,cpu,memory,vms,uptime,version,build,total,free,attachments',
 				'sortorder' => 'in '.ZBX_SORT_UP.','.ZBX_SORT_DOWN
 			]);
 

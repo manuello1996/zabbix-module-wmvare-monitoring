@@ -5,10 +5,11 @@ namespace Modules\VMwareMonitoring\Includes;
 use Modules\VMwareMonitoring\Includes\Common\LocationHierarchy;
 
 require_once __DIR__.'/common/LocationHierarchy.php';
+require_once __DIR__.'/VMwareFormatter.php';
 
 /** Keep location branches together while sorting their vCenters before pagination. */
 class VMwareVCenterSort {
-	public const FIELDS = ['vcenter', 'health', 'problems', 'version', 'hypervisors', 'vms', 'datastores', 'notes'];
+	public const FIELDS = ['vcenter', 'health', 'problems', 'version', 'build', 'hypervisors', 'vms', 'datastores', 'notes'];
 
 	public static function sort(array &$vcenters, string $field, string $direction): void {
 		$field = in_array($field, self::FIELDS, true) ? $field : 'vcenter';
@@ -34,6 +35,8 @@ class VMwareVCenterSort {
 				? (int) $vcenter['metrics']['health'] : null,
 			'problems' => array_sum($vcenter['problems'] ?? []),
 			'version' => ($vcenter['metrics']['version'] ?? '') !== '' ? $vcenter['metrics']['version'] : null,
+			'build' => ($build = VMwareFormatter::buildNumber($vcenter['metrics']['fullname'] ?? null)) !== null
+				? (int) $build : null,
 			'hypervisors', 'vms', 'datastores' => isset($vcenter[$field]) ? (int) $vcenter[$field] : null,
 			'notes' => (string) ($vcenter['inventory']['notes'] ?? ''),
 			default => $vcenter['name']

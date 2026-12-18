@@ -25,7 +25,7 @@ class CControllerVMwareTab extends CController {
 			'tab' => 'required|in '.implode(',', self::TABS),
 			'page' => 'ge 1',
 			'search' => 'string',
-			'sort' => 'in name,cluster,cpu,memory,vms,uptime,version,total,free,attachments',
+			'sort' => 'in name,cluster,cpu,memory,vms,uptime,version,build,total,free,attachments',
 			'sortorder' => 'in '.ZBX_SORT_UP.','.ZBX_SORT_DOWN
 		]);
 		if (!$ret) {

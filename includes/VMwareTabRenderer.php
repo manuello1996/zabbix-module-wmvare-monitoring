@@ -78,7 +78,8 @@ class VMwareTabRenderer {
 				self::sortHeader(_('Memory'), 'memory', $data),
 				self::sortHeader(_('VMs'), 'vms', $data),
 				self::sortHeader(_('Uptime'), 'uptime', $data),
-				self::sortHeader(_('Version'), 'version', $data)
+				self::sortHeader(_('Version'), 'version', $data),
+				self::sortHeader(_('Build'), 'build', $data)
 			])
 			->setNoDataMessage(_('No hypervisors discovered yet.'));
 
@@ -109,7 +110,8 @@ class VMwareTabRenderer {
 					: '-',
 				VMwareItemMenu::value($m['vm_count'] !== null ? (string) $m['vm_count'] : '-', $m, 'vm_count'),
 				VMwareItemMenu::value(VMwareFormatter::duration($m['uptime']), $m, 'uptime'),
-				VMwareItemMenu::value($m['version'] ?: '-', $m, 'version')
+				VMwareItemMenu::value($m['version'] ?: '-', $m, 'version'),
+				VMwareItemMenu::value(VMwareFormatter::buildNumber($m['fullname']) ?? '-', $m, 'fullname')
 			]);
 		}
 		return self::section([
