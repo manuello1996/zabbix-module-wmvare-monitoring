@@ -8,6 +8,7 @@ require_once dirname(__DIR__).'/includes/common/bootstrap.php';
 
 \Modules\VMwareMonitoring\Includes\Common\ItemActions::init($this);
 
+$this->includeJsFile('vmware.monitoring.sparklines.js.php');
 $this->includeJsFile('vmware.monitoring.list.js.php');
 $this->includeJsFile('vmware.monitoring.hostmenu.js.php');
 
@@ -92,7 +93,12 @@ $tab_url = static function (string $tab): CUrl {
 		->setArgument('tab', $tab === 'vcenters' ? null : $tab);
 };
 $tabs = [];
-foreach ([['vcenters', _('vCenters')], ['issues', _('Issues')], ['problems', _('Problems')]] as [$key, $label]) {
+foreach ([
+	['vcenters', _('vCenters')],
+	['hypervisors', _('Hypervisors')],
+	['issues', _('Issues')],
+	['problems', _('Problems')]
+] as [$key, $label]) {
 	$active = $key === $data['tab'];
 	$tabs[] = (new CLink($label, $tab_url($key)))
 		->addClass('vmware-monitoring-tab')

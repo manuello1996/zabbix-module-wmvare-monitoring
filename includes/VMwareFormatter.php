@@ -40,6 +40,11 @@ class VMwareFormatter {
 		return Formatting::duration($seconds);
 	}
 
+	/** Build number from a product name such as "VMware ESXi 8.0.3 build-24280767". */
+	public static function buildNumber($fullname): ?string {
+		return preg_match('/\bbuild-(\d+)/i', (string) $fullname, $match) ? $match[1] : null;
+	}
+
 	public static function sensorReading(?array $reading): string {
 		if ($reading === null || !isset($reading['value']) || !is_numeric($reading['value'])) {
 			return '-';

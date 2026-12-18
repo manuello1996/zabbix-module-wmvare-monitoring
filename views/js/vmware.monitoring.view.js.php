@@ -10,7 +10,7 @@ window.vmware_monitoring = new class {
 		this.searchInput = null;
 		this.request = null;
 		this.tabCache = new Map();
-		this.sparklineCache = new Map();
+		this.sparklines = new window.VMwareSparklines();
 		this.cacheTtl = 10 * 60 * 1000;
 
 		this.bindTabs();
@@ -31,7 +31,7 @@ window.vmware_monitoring = new class {
 	bindRefresh() {
 		document.getElementById('vmware-monitoring-refresh-vcenter')?.addEventListener('submit', () => {
 			this.tabCache.clear();
-			this.sparklineCache.clear();
+			this.sparklines.clear();
 		});
 	}
 
@@ -345,7 +345,7 @@ window.vmware_monitoring = new class {
 		document.dispatchEvent(new CustomEvent('zbx_reload', {
 			detail: {source: 'vmware-monitoring', tab}
 		}));
-		this.loadSparklines(this.panel);
+		this.sparklines.load(this.panel);
 	}
 
 	updateStats(stats) {
@@ -362,55 +362,6 @@ window.vmware_monitoring = new class {
 			if (element !== null) {
 				element.textContent = value == null ? '-' : String(value);
 			}
-		});
-	}
-
-	async loadSparklines(root) {
-		const targets = [...root.querySelectorAll('[data-vmware-monitoring-spark-itemid]')];
-		const uncached = [];
-		targets.forEach(target => {
-			const itemid = target.dataset.vmwareMonitoringSparkItemid;
-			const cached = this.sparklineCache.get(itemid);
-			if (cached && cached.createdAt + this.cacheTtl > Date.now()) {
-				this.drawSparkline(target, cached.history);
-			}
-			else {
-				this.sparklineCache.delete(itemid);
-				uncached.push(target);
-			}
-		});
-
-		for (let offset = 0; offset < uncached.length; offset += 40) {
-			const batch = uncached.slice(offset, offset + 40);
-			const itemids = [...new Set(batch.map(target => target.dataset.vmwareMonitoringSparkItemid))];
-			const url = new Curl('zabbix.php');
-			url.setArgument('action', 'vmware.monitoring.sparkline');
-			url.setArgument('itemids', itemids);
-
-			try {
-				const response = await fetch(url.getUrl(), {cache: 'no-store'});
-				const payload = await response.json();
-				const histories = payload.history || {};
-				itemids.forEach(itemid => this.sparklineCache.set(itemid, {
-					history: histories[itemid] || [], createdAt: Date.now()
-				}));
-				batch.forEach(target => {
-					this.drawSparkline(target,
-						this.sparklineCache.get(target.dataset.vmwareMonitoringSparkItemid).history);
-				});
-			}
-			catch (error) {
-				batch.forEach(target => target.setAttribute('aria-label',
-					<?= json_encode(_('History unavailable')) ?>));
-			}
-		}
-	}
-
-	drawSparkline(target, points) {
-		window.VMwareCommon.Sparkline.draw(target, points, {
-			emptyLabel: <?= json_encode(_('No CPU history data')) ?>,
-			labels: {min: <?= json_encode(_('Minimum')) ?>, current: <?= json_encode(_('Current')) ?>,
-				max: <?= json_encode(_('Maximum')) ?>}
 		});
 	}
 };

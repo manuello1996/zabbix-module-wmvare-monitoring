@@ -9,6 +9,7 @@ window.vmware_monitoring_list = new class {
 		this.tabContent = new Map();
 		this.tabRequests = new Map();
 		this.filters = {groupids: config.filter_groupids || [], hostids: config.filter_hostids || []};
+		this.sparklines = new window.VMwareSparklines();
 		this.hasData = false;
 		this.cacheLifetime = 60 * 1000;
 		this.locationStates = new Map();
@@ -38,6 +39,7 @@ window.vmware_monitoring_list = new class {
 		for (const entry of this.pendingLocationStates.values()) {
 			this.saveLocationState(entry);
 		}
+		this.bindSearch();
 		this.bindTabs();
 		this.bindRefresh();
 		this.bindAutoRefresh(config.refresh_interval);
@@ -119,6 +121,7 @@ window.vmware_monitoring_list = new class {
 				this.refreshButton.disabled = true;
 			}
 			this.tabContent.clear();
+			this.sparklines.clear();
 			this.activateTab(this.activeTab, {reload: true, force: true}).finally(() => {
 				this.manualRefreshPending = false;
 				if (this.refreshButton) {
@@ -140,6 +143,46 @@ window.vmware_monitoring_list = new class {
 			isBusy: () => this.tabRequests.size > 0,
 			onChange: () => { this.cacheLifetime = this.autoRefresh.cacheLifetime; }
 		});
+	}
+
+	bindSearch() {
+		if (this.content === null) {
+			return;
+		}
+		this.searchInput = new window.VMwareCommon.SearchInput(this.content, {
+			selector: '[data-vmware-monitoring-server-search]', delay: 350,
+			onChange: (input, immediate) => {
+				const tab = this.activeTab;
+				this.searchInput.queue(() => {
+					const url = new URL(window.location.href);
+					const search = input.value.trim();
+					if (this.activeTab !== tab || search === (url.searchParams.get('search') || '')) {
+						return;
+					}
+					url.searchParams.delete('page');
+					url.searchParams.delete('search');
+					if (search !== '') {
+						url.searchParams.set('search', search);
+					}
+					this.activateTab(tab, {url: url.href, historyMode: 'push', keep: true});
+				}, immediate);
+			}
+		});
+	}
+
+	/** Replace the tab without interrupting somebody who is typing in its search field. */
+	renderContent(html) {
+		const selector = '[data-vmware-monitoring-server-search]';
+		const input = document.activeElement;
+		const focused = Boolean(input?.matches?.(selector)) && this.content.contains(input);
+		this.content.innerHTML = html;
+		const replacement = focused ? this.content.querySelector(selector) : null;
+		if (replacement) {
+			replacement.value = input.value;
+			replacement.focus({preventScroll: true});
+			replacement.setSelectionRange(input.selectionStart, input.selectionEnd, input.selectionDirection);
+		}
+		this.sparklines.load(this.content);
 	}
 
 	bindTabs() {
@@ -175,7 +218,7 @@ window.vmware_monitoring_list = new class {
 		this.activateTab(url.searchParams.get('tab') || 'vcenters', {url: url.href, historyMode: 'push'});
 	}
 
-	async activateTab(key, {url = window.location.href, historyMode = null, reload = false, force = false} = {}) {
+	async activateTab(key, {url = window.location.href, historyMode = null, reload = false, force = false, keep = false} = {}) {
 		const tab = this.tabs.find(candidate => candidate.dataset.vmwareMonitoringListTab === key);
 		if (tab === undefined || this.content === null || this.summary === null) {
 			return;
@@ -207,7 +250,7 @@ window.vmware_monitoring_list = new class {
 		this.content.setAttribute('aria-busy', 'true');
 		this.summary.setAttribute('aria-busy', 'true');
 		this.setRefreshStatus(<?= json_encode(_('Loading VMware data…')) ?>);
-		const keepContent = reload && this.hasData;
+		const keepContent = (reload || keep) && this.hasData;
 		if (!keepContent) {
 			this.hasData = false;
 			this.content.replaceChildren(Object.assign(document.createElement('div'), {
@@ -221,7 +264,7 @@ window.vmware_monitoring_list = new class {
 			if (this.activeTab !== key || this.tabActivation !== activation) {
 				return;
 			}
-			this.content.innerHTML = tab_data.content;
+			this.renderContent(tab_data.content);
 			this.summary.innerHTML = tab_data.summary;
 			this.hasData = true;
 			this.autoRefresh.updated(tab_data.loadedAt);
@@ -277,7 +320,7 @@ window.vmware_monitoring_list = new class {
 		target.searchParams.set('action', 'vmware.monitoring.list.data');
 		target.searchParams.set('tab', key);
 		const page = new URL(url, window.location.href);
-		for (const name of ['page', 'sort', 'sortorder']) {
+		for (const name of ['page', 'search', 'sort', 'sortorder']) {
 			if (page.searchParams.has(name)) {
 				target.searchParams.set(name, page.searchParams.get(name));
 			}

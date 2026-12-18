@@ -4,6 +4,7 @@ $ui = $argv[1] ?? '/usr/share/zabbix';
 function _s($text, ...$args) { return sprintf($text, ...$args); }
 function _x($text, $context) { return $text; }
 function _n($one, $many, $count) { return $count === 1 ? $one : $many; }
+function zbx_formatDomId($value) { return str_replace(["[", "]"], ["_", ""], $value); }
 require $ui.'/include/defines.inc.php';
 require $ui.'/include/translateDefines.inc.php';
 require $ui.'/include/classes/core/CAutoloader.php';
@@ -17,7 +18,9 @@ $loader->addNamespace('', $paths);
 $loader->addNamespace('Modules\\VMwareMonitoring', [dirname(__DIR__, 2)]);
 $loader->register();
 CView::registerDirectory(dirname(__DIR__, 2).'/views');
+use Modules\VMwareMonitoring\Includes\VMwareCollector;
 use Modules\VMwareMonitoring\Includes\VMwareItemMenu;
+use Modules\VMwareMonitoring\Includes\VMwareTabRenderer;
 function check($condition, $message) { if (!$condition) { throw new RuntimeException($message); } }
 $_GET = ['action' => 'vmware.monitoring.list.data', 'filter_hostids' => ['42'], 'filter_groupids' => ['7'],
 	'tab' => 'vcenters', 'page' => '2', 'force_vcenter_refresh' => '1'];
@@ -35,17 +38,43 @@ $summary = (new CView('vmware.monitoring.list.summary', ['totals' => [
 check(str_contains($summary, '>250<') && !str_contains($summary, '<script'), 'Summary fragments contain metrics without page scripts');
 $data = ['tab' => 'vcenters', 'vcenters' => [[
 	'hostid' => '42', 'name' => '<script>vCenter</script>', 'location_path' => [],
-	'metrics' => ['health' => 0, 'health_itemid' => '100', 'version' => '8', 'version_itemid' => '101'],
+	'metrics' => ['health' => 0, 'health_itemid' => '100', 'version' => '8', 'version_itemid' => '101',
+		'fullname' => 'VMware vCenter Server 8.0.3 build-24322831', 'fullname_itemid' => '102'],
 	'problems' => [], 'problem_hostids' => ['42'], 'hypervisors' => 250, 'vms' => 2133,
 	'datastores' => 12, 'inventory' => ['notes' => '<script>notes</script>']
 ]], 'location_groups' => [], 'paging' => null];
 $content = (new CView('vmware.monitoring.list.content', $data))->getOutput();
 check(str_contains($content, 'vmware-monitoring-vcenters-table'), 'JSON content retains the native inventory table');
 check(!str_contains($content, '<script') && str_contains($content, '&lt;script&gt;notes'), 'Fragments escape inventory text and contain no executable scripts');
-check(substr_count($content, 'data-menu-popup=') === 2, 'Health and version keep their native item actions');
-foreach (['vcenter', 'health', 'problems', 'version', 'hypervisors', 'vms', 'datastores', 'notes'] as $field) {
+check(substr_count($content, 'data-menu-popup=') === 3, 'Health, version and build keep their native item actions');
+foreach (['vcenter', 'health', 'problems', 'version', 'build', 'hypervisors', 'vms', 'datastores', 'notes'] as $field) {
 	check(str_contains($content, 'sort='.$field.'&amp;sortorder='), "The $field header has an asynchronous sort link");
 }
+check(str_contains($content, '>24322831<'), 'The vCenter list shows the build number from the full product name');
+$hypervisor = ['hostid' => '50', 'name' => 'esx1', 'problems' => [], 'metrics' => array_fill_keys(
+	array_values(VMwareCollector::HYPERVISOR_KEYS), null)];
+$hypervisor['metrics'] = ['version' => '8.0.3', 'fullname' => 'VMware ESXi 8.0.3 build-24280767',
+	'fullname_itemid' => '103'] + $hypervisor['metrics'];
+$unknown = ['hostid' => '51', 'name' => 'esx2'] + $hypervisor;
+$unknown['metrics'] = ['fullname' => null] + $unknown['metrics'];
+$hypervisors = VMwareTabRenderer::render('hypervisors', ['rows' => [$hypervisor, $unknown], 'page' => 1, 'pages' => 1,
+	'total' => 2, 'per_page' => 50]);
+check(str_contains($hypervisors, '>24280767<') && str_contains($hypervisors, 'data-vmware-monitoring-sort="build"'),
+	'The hypervisor list shows a sortable build number');
+check(preg_match_all('/<th[ >]/', $hypervisors) === 11 && preg_match_all('/<td[ >]/', $hypervisors) === 22,
+	'Every hypervisor row fills all eleven columns');
+$hypervisor += ['vcenter' => '<b>vc</b>', 'vcenter_hostid' => '42'];
+$all = (new CView('vmware.monitoring.list.content', ['tab' => 'hypervisors', 'hypervisors' => [
+	'rows' => [$hypervisor], 'page' => 2, 'pages' => 3, 'total' => 120, 'per_page' => 50, 'search' => 'esx',
+	'sort' => 'build', 'sortorder' => ZBX_SORT_UP,
+	'url' => (new CUrl('zabbix.php'))->setArgument('action', 'vmware.monitoring.list')->setArgument('tab', 'hypervisors')
+		->setArgument('search', 'esx')->setArgument('sort', 'build')->setArgument('sortorder', ZBX_SORT_UP)
+]]))->getOutput();
+check(preg_match_all('/<th[ >]/', $all) === 12 && preg_match_all('/<td[ >]/', $all) === 12,
+	'The combined list adds a vCenter column');
+check(str_contains($all, '&lt;b&gt;vc&lt;/b&gt;') && !str_contains($all, '<b>vc'), 'vCenter names are escaped');
+check(str_contains($all, 'search=esx&amp;sort=build&amp;sortorder=DESC') && str_contains($all, 'page=3')
+	&& !str_contains($all, 'data-vmware-monitoring-page'), 'Sort and page links keep the tab and search in the URL');
 $data['sort'] = 'hypervisors'; $data['sortorder'] = ZBX_SORT_DOWN;
 $content = (new CView('vmware.monitoring.list.content', $data))->getOutput();
 check(str_contains($content, 'arrow-down') && str_contains($content, 'sort=hypervisors&amp;sortorder=ASC'),

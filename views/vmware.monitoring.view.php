@@ -9,6 +9,7 @@ require_once dirname(__DIR__).'/includes/common/bootstrap.php';
 
 \Modules\VMwareMonitoring\Includes\Common\ItemActions::init($this);
 
+$this->includeJsFile('vmware.monitoring.sparklines.js.php');
 $this->includeJsFile('vmware.monitoring.view.js.php');
 $this->includeJsFile('vmware.monitoring.hostmenu.js.php');
 

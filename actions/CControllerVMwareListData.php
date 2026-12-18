@@ -19,7 +19,7 @@ use Modules\VMwareMonitoring\Includes\VMwareVCenterSort;
 require_once dirname(__DIR__).'/includes/common/bootstrap.php';
 
 class CControllerVMwareListData extends CController {
-	private const TABS = ['vcenters', 'issues', 'problems'];
+	private const TABS = ['vcenters', 'hypervisors', 'issues', 'problems'];
 
 	protected function init(): void {
 		$this->disableCsrfValidation();
@@ -32,7 +32,8 @@ class CControllerVMwareListData extends CController {
 			'force_vcenter_refresh' => 'in 1',
 			'tab' => 'in '.implode(',', self::TABS),
 			'search' => 'string',
-			'sort' => 'in '.implode(',', array_merge(VMwareVCenterSort::FIELDS, ['issue', 'status', 'severity', 'lastupdate'])),
+			'sort' => 'in '.implode(',', array_merge(VMwareVCenterSort::FIELDS,
+				VMwareCollector::HYPERVISOR_SORT_FIELDS, ['issue', 'status', 'severity', 'lastupdate'])),
 			'sortorder' => 'in '.ZBX_SORT_UP.','.ZBX_SORT_DOWN,
 			'page' => 'ge 1'
 		]);
@@ -102,6 +103,7 @@ class CControllerVMwareListData extends CController {
 
 		$vcenters = array_values(VMwareCollector::collectVCenterMetrics($hosts));
 		$issues = [];
+		$hypervisors = [];
 		$problem_widget = [];
 		$totals = [
 			'vcenters' => count($vcenters), 'hypervisors' => 0, 'vms' => 0,
@@ -161,6 +163,21 @@ class CControllerVMwareListData extends CController {
 					->setArgument('sortorder', $sortorder)
 			);
 		}
+		elseif ($tab === 'hypervisors') {
+			$search = trim((string) $this->getInput('search', ''));
+			$hypervisors = VMwareCollector::allHypervisorsPage(
+				array_column($vcenters, 'name', 'hostid'),
+				(int) $this->getInput('page', 1),
+				max(1, (int) (CWebUser::$data['rows_per_page'] ?? ZBX_DEFAULT_WIDGET_LINES)),
+				$search, $sort, $sortorder
+			);
+			$hypervisors['url'] = (new CUrl('zabbix.php'))
+				->setArgument('action', 'vmware.monitoring.list')
+				->setArgument('tab', 'hypervisors')
+				->setArgument('search', $search !== '' ? $search : null)
+				->setArgument('sort', $sort)
+				->setArgument('sortorder', $sortorder);
+		}
 		elseif ($tab === 'problems') {
 			$problem_hostids = [];
 			foreach ($vcenters as $vcenter) {
@@ -183,6 +200,7 @@ class CControllerVMwareListData extends CController {
 			'vcenters' => $vcenters,
 			'location_groups' => $location_groups,
 			'issues' => $issues,
+			'hypervisors' => $hypervisors,
 			'problem_widget' => $problem_widget,
 			'totals' => $totals,
 			'paging' => $paging,

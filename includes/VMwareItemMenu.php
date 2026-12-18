@@ -18,7 +18,7 @@ class VMwareItemMenu {
 		if (($args['action'] ?? '') === 'vmware.monitoring.list.data') {
 			$url = (new \CUrl('zabbix.php'))->setArgument('action', 'vmware.monitoring.list')
 				->setArgument('filter_set', 1);
-			foreach (['filter_groupids', 'filter_hostids', 'tab', 'page', 'sort', 'sortorder'] as $key) {
+			foreach (['filter_groupids', 'filter_hostids', 'tab', 'page', 'search', 'sort', 'sortorder'] as $key) {
 				if (isset($args[$key])) { $url->setArgument($key, $args[$key]); }
 			}
 		}

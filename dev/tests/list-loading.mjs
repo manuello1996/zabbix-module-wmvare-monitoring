@@ -2,10 +2,11 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import vm from 'node:vm';
 
-const source = (await readFile(new URL('../../views/js/vmware.monitoring.list.js.php', import.meta.url), 'utf8'))
+const script = async name => (await readFile(new URL(`../../views/js/${name}.js.php`, import.meta.url), 'utf8'))
 	.replace(/^<\?php.*?\?>\s*<script>\s*/, '').replace(/<\/script>\s*$/, '')
 	.replace(/<\?= json_encode\(_\('([^']+)'\)\) \?>/g, (_match, text) => JSON.stringify(text))
 	.replace(/<\?= [\s\S]*?\?>/g, '"fixture"');
+const source = await script('vmware.monitoring.sparklines') + '\n' + await script('vmware.monitoring.list');
 const element = () => ({
 	innerHTML: '', attributes: {}, listeners: {}, textContent: '',
 	setAttribute(name, value) {this.attributes[name] = value;},
@@ -16,7 +17,7 @@ const element = () => ({
 const content = element(), summary = element(), refresh = element(), status = element();
 const refreshButton = element(), autoRefresh = element();
 autoRefresh.checked = true; // A restored browser form must not enable polling by default.
-const tabs = ['vcenters', 'issues', 'problems'].map(key => ({
+const tabs = ['vcenters', 'issues', 'problems', 'hypervisors'].map(key => ({
 	...element(), dataset: {vmwareMonitoringListTab: key}, classList: {toggle() {}},
 	href: `http://localhost/zabbix.php?action=vmware.monitoring.list&tab=${key}`
 }));
@@ -150,6 +151,24 @@ autoRefresh.checked = false;
 autoRefresh.listeners.change();
 assert.equal(timers.size, 0, 'Disabling auto-refresh cancels the outstanding timer');
 assert.equal(status.textContent.includes('Auto-refresh enabled'), false);
+
+// Searching is debounced, restarts at page one, keeps the table and the filters, and stays in the URL.
+const list = app.activateTab('hypervisors', {url: tabs[3].href + '&page=3&sort=build', historyMode: 'push'});
+requests.at(-1).resolve(payload('hypervisors')); await list;
+const sent = requests.length;
+const search = {value: ' esx ', matches: selector => selector === '[data-vmware-monitoring-server-search]'};
+content.listeners.input({target: search}); runTimer();
+assert.equal(requests.length, sent + 1);
+assert.equal(requests.at(-1).url.searchParams.get('search'), 'esx');
+assert.equal(requests.at(-1).url.searchParams.get('sort'), 'build');
+assert.equal(requests.at(-1).url.searchParams.has('page'), false);
+assert.equal(requests.at(-1).url.searchParams.get('filter_hostids[]'), '42');
+assert.equal(content.innerHTML, 'hypervisors table', 'The table stays visible while searching');
+requests.at(-1).resolve(payload('found')); await settle();
+assert.equal(content.innerHTML, 'found table');
+assert.equal(new URL(window.location.href).searchParams.get('search'), 'esx');
+content.listeners.input({target: search}); runTimer();
+assert.equal(requests.length, sent + 1, 'An unchanged search is not requested again');
 assert.ok(events.includes('zbx_reload'));
 assert.ok(history.some(([method]) => method === 'pushState'));
 console.log('Async load, direct refresh button, polling opt-in, filter scope, cancellation, sorting and recovery passed.');
