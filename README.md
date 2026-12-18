@@ -9,6 +9,7 @@ Zabbix server or proxy collectors connect to vCenter.
 | View | Information and actions |
 |---|---|
 | vCenters | Health, version, build number, inventory notes, problems and resource counts, with optional nested location groups. |
+| All hypervisors | Hypervisors of every vCenter in one list, with their vCenter, search, sorting and the main page's filters. |
 | vCenter overview | Product information, discovered resources and the native Zabbix Problems table. |
 | Hypervisors | Placement, connection, health, problems, 24-hour CPU sparklines, memory, VM count, uptime, ESXi version and build number. |
 | Discovered VMs | Notes, placement, power and runtime states, problems, CPU history, memory, storage, VMware Tools, snapshots and uptime. |
@@ -108,7 +109,7 @@ Exclude the repository's `.git` directory from production packages.
 ## Using the module
 
 1. Configure VMware collection in Zabbix and wait for discovery and the first samples.
-2. Open **Monitoring → VMware**. The main page offers **vCenters**, **Issues** and **Problems**.
+2. Open **Monitoring → VMware**. The main page offers **vCenters**, **Hypervisors**, **Issues** and **Problems**.
 3. Select a vCenter to browse **Overview**, **Clusters**, **Hypervisors**, **Discovered VMs**,
    **Datastores** and **vCenter Issues**.
 4. Click a hypervisor name to open its detail page; right-click it for the native Zabbix host

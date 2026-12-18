@@ -17,6 +17,7 @@ use CMenuPopupHelper;
 use CRow;
 use CSpan;
 use CTableInfo;
+use CTag;
 use CUrl;
 use CSeverityHelper;
 use Widgets\Problems\Includes\WidgetProblems;
@@ -67,9 +68,12 @@ class VMwareTabRenderer {
 	}
 
 	private static function hypervisors(array $data): CDiv {
+		// The main page lists hypervisors of every vCenter and navigates by URL.
+		$all_vcenters = isset($data['url']);
 		$table = (new CTableInfo())
-			->setHeader([
-				self::sortHeader(_('Hypervisor'), 'name', $data),
+			->setHeader(array_merge([
+				self::sortHeader(_('Hypervisor'), 'name', $data)
+			], $all_vcenters ? [self::sortHeader(_('vCenter'), 'vcenter', $data)] : [], [
 				self::sortHeader(_('Datacenter / cluster'), 'cluster', $data),
 				_('Connection'),
 				_('Health'),
@@ -80,7 +84,7 @@ class VMwareTabRenderer {
 				self::sortHeader(_('Uptime'), 'uptime', $data),
 				self::sortHeader(_('Version'), 'version', $data),
 				self::sortHeader(_('Build'), 'build', $data)
-			])
+			]))
 			->setNoDataMessage(_('No hypervisors discovered yet.'));
 
 		foreach ($data['rows'] as $hypervisor) {
@@ -92,8 +96,17 @@ class VMwareTabRenderer {
 				: null;
 			$cluster = trim((string) $m['cluster']);
 
-			$table->addRow([
-				self::hostActionLink($hypervisor['name'], $hypervisor['hostid'], true, true),
+			$vcenter = $all_vcenters
+				? [new CLink($hypervisor['vcenter'], (new CUrl('zabbix.php'))
+					->setArgument('action', 'vmware.monitoring.view')
+					->setArgument('filter_hostid', [$hypervisor['vcenter_hostid']])
+					->setArgument('filter_set', 1)
+					->setArgument('tab', 'hypervisors'))]
+				: [];
+
+			$table->addRow(array_merge([
+				self::hostActionLink($hypervisor['name'], $hypervisor['hostid'], true, true)
+			], $vcenter, [
 				(new CDiv([
 					(new CSpan($m['datacenter'] ?: '-'))->addClass('vmware-monitoring-muted'),
 					new CSpan($cluster !== '' ? $cluster : _('Standalone (no cluster)'))
@@ -112,12 +125,16 @@ class VMwareTabRenderer {
 				VMwareItemMenu::value(VMwareFormatter::duration($m['uptime']), $m, 'uptime'),
 				VMwareItemMenu::value($m['version'] ?: '-', $m, 'version'),
 				VMwareItemMenu::value(VMwareFormatter::buildNumber($m['fullname']) ?? '-', $m, 'fullname')
-			]);
+			]));
 		}
 		return self::section([
-			self::search(_('Filter by hypervisor or cluster...'), $data['search'] ?? ''),
+			self::search($all_vcenters
+				? _('Filter by hypervisor, vCenter or cluster...')
+				: _('Filter by hypervisor or cluster...'), $data['search'] ?? ''),
 			$table,
-			self::pager($data)
+			$all_vcenters
+				? Pager::forTotal($data['page'], $data['total'], $data['per_page'], $data['url'])
+				: self::pager($data)
 		]);
 	}
 
@@ -397,8 +414,16 @@ class VMwareTabRenderer {
 		return SearchControl::bar($placeholder, $value, ['data-vmware-monitoring-server-search' => '1']);
 	}
 
-	private static function sortHeader(string $label, string $field, array $data): CSpan {
-		return SortableHeader::render($label, $field, $data['sort'] ?? 'name', $data['sortorder'] ?? ZBX_SORT_UP,
+	private static function sortHeader(string $label, string $field, array $data): CTag {
+		$sort = $data['sort'] ?? 'name';
+		$sortorder = $data['sortorder'] ?? ZBX_SORT_UP;
+		if (isset($data['url'])) {
+			$next = $sort === $field && $sortorder === ZBX_SORT_UP ? ZBX_SORT_DOWN : ZBX_SORT_UP;
+			return SortableHeader::render($label, $field, $sort, $sortorder, [
+				'url' => (clone $data['url'])->setArgument('sort', $field)->setArgument('sortorder', $next)
+			]);
+		}
+		return SortableHeader::render($label, $field, $sort, $sortorder,
 			['attribute' => 'data-vmware-monitoring-sort']);
 	}
 

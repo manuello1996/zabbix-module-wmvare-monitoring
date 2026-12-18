@@ -11,6 +11,7 @@ use CControllerResponseFatal;
 use CProfile;
 use CRoleHelper;
 use CWebUser;
+use Modules\VMwareMonitoring\Includes\VMwareCollector;
 use Modules\VMwareMonitoring\Includes\VMwareVCenterSort;
 
 require_once dirname(__DIR__).'/includes/common/bootstrap.php';
@@ -18,7 +19,7 @@ require_once dirname(__DIR__).'/includes/common/bootstrap.php';
 class CControllerVMwareList extends CController {
 	public const PROFILE_GROUPIDS = 'web.vmware.monitoring.list.filter.groupids';
 	public const PROFILE_HOSTIDS = 'web.vmware.monitoring.list.filter.hostids';
-	private const TABS = ['vcenters', 'issues', 'problems'];
+	private const TABS = ['vcenters', 'hypervisors', 'issues', 'problems'];
 
 	protected function init(): void {
 		$this->disableCsrfValidation();
@@ -33,7 +34,8 @@ class CControllerVMwareList extends CController {
 			'force_vcenter_refresh' => 'in 1',
 			'tab' => 'in '.implode(',', self::TABS),
 			'search' => 'string',
-			'sort' => 'in '.implode(',', array_merge(VMwareVCenterSort::FIELDS, ['issue', 'status', 'severity', 'lastupdate'])),
+			'sort' => 'in '.implode(',', array_merge(VMwareVCenterSort::FIELDS,
+				VMwareCollector::HYPERVISOR_SORT_FIELDS, ['issue', 'status', 'severity', 'lastupdate'])),
 			'sortorder' => 'in '.ZBX_SORT_UP.','.ZBX_SORT_DOWN,
 			'page' => 'ge 1'
 		]);

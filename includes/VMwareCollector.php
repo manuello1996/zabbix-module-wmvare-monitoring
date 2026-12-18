@@ -52,6 +52,10 @@ class VMwareCollector {
 		'vmware.vm.uptime[{$VMWARE.URL},{$VMWARE.VM.UUID}]' => 'uptime'
 	];
 
+	public const HYPERVISOR_SORT_FIELDS = [
+		'name', 'vcenter', 'cluster', 'cpu', 'memory', 'vms', 'uptime', 'version', 'build'
+	];
+
 	public const SPARKLINE_PERIOD = 86400;
 	private const SPARKLINE_POINTS = 60;
 	private const VCENTER_HOSTIDS_CACHE_PROFILE = 'web.vmware.monitoring.vcenter_hostids';
@@ -580,7 +584,31 @@ class VMwareCollector {
 	public static function hypervisorsPage(string $vcenter_hostid, int $page, int $per_page,
 			string $search = '', string $sort = 'name', string $sortorder = ZBX_SORT_UP): array {
 		$topology = self::discoveredTopology($vcenter_hostid, true, false);
-		$hypervisors = $topology['hypervisors'];
+		return self::pageHypervisors($topology['hypervisors'], $page, $per_page, $search, $sort, $sortorder);
+	}
+
+	/**
+	 * Hypervisors of several vCenters in one list.
+	 *
+	 * @param array $vcenters  vCenter names indexed by host ID, already limited to accessible hosts.
+	 */
+	public static function allHypervisorsPage(array $vcenters, int $page, int $per_page,
+			string $search = '', string $sort = 'vcenter', string $sortorder = ZBX_SORT_UP): array {
+		$hypervisors = [];
+		foreach (self::discoveredTopologies(array_keys($vcenters), true, false) as $vcenter_hostid => $topology) {
+			foreach ($topology['hypervisors'] as $hostid => $host) {
+				$hypervisors[$hostid] = $host + [
+					'vcenter_hostid' => (string) $vcenter_hostid,
+					'vcenter' => $vcenters[$vcenter_hostid]
+				];
+			}
+		}
+		return self::pageHypervisors($hypervisors, $page, $per_page, $search, $sort, $sortorder);
+	}
+
+	/** Filter and sort the whole list first, then read all metrics only for the visible page. */
+	private static function pageHypervisors(array $hypervisors, int $page, int $per_page,
+			string $search, string $sort, string $sortorder): array {
 		$index_keys = [];
 		if ($search !== '' || $sort === 'cluster') {
 			$index_keys['vmware.hv.cluster.name[{$VMWARE.URL},{$VMWARE.HV.UUID}]'] = 'cluster';
@@ -609,7 +637,7 @@ class VMwareCollector {
 					$needle, $index_metrics): bool {
 				$cluster = trim((string) ($index_metrics[$host['hostid']]['cluster'] ?? ''));
 				$cluster = $cluster !== '' ? $cluster : _('Standalone (no cluster)');
-				return str_contains(mb_strtolower($host['name'].' '.$cluster), $needle);
+				return str_contains(mb_strtolower($host['name'].' '.($host['vcenter'] ?? '').' '.$cluster), $needle);
 			});
 		}
 
@@ -1779,6 +1807,7 @@ class VMwareCollector {
 
 	private static function hypervisorSortValue(array $host, array $metrics, string $sort) {
 		return match ($sort) {
+			'vcenter' => $host['vcenter'] ?? null,
 			'cluster' => ($cluster = trim((string) ($metrics['cluster'] ?? ''))) !== ''
 				? $cluster
 				: _('Standalone (no cluster)'),

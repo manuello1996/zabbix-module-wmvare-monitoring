@@ -6,6 +6,7 @@ use Modules\VMwareMonitoring\Includes\VMwareFormatter;
 use Modules\VMwareMonitoring\Includes\VMwareLocationGroups;
 use Modules\VMwareMonitoring\Includes\Common\LocationRows;
 use Modules\VMwareMonitoring\Includes\VMwareItemMenu as I;
+use Modules\VMwareMonitoring\Includes\VMwareTabRenderer;
 use Widgets\Problems\Includes\WidgetProblems;
 
 require_once dirname(__DIR__).'/includes/common/bootstrap.php';
@@ -43,6 +44,11 @@ if ($data['tab'] === 'problems') {
 		))->addClass('vmware-monitoring-view-more');
 	}
 	(new CDiv($problem_content))->addClass('vmware-monitoring-section')->show();
+	return;
+}
+
+if ($data['tab'] === 'hypervisors') {
+	echo VMwareTabRenderer::render('hypervisors', $data['hypervisors']);
 	return;
 }
 

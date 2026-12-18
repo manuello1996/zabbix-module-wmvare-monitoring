@@ -63,6 +63,18 @@ check(str_contains($hypervisors, '>24280767<') && str_contains($hypervisors, 'da
 	'The hypervisor list shows a sortable build number');
 check(preg_match_all('/<th[ >]/', $hypervisors) === 11 && preg_match_all('/<td[ >]/', $hypervisors) === 22,
 	'Every hypervisor row fills all eleven columns');
+$hypervisor += ['vcenter' => '<b>vc</b>', 'vcenter_hostid' => '42'];
+$all = (new CView('vmware.monitoring.list.content', ['tab' => 'hypervisors', 'hypervisors' => [
+	'rows' => [$hypervisor], 'page' => 2, 'pages' => 3, 'total' => 120, 'per_page' => 50, 'search' => 'esx',
+	'sort' => 'build', 'sortorder' => ZBX_SORT_UP,
+	'url' => (new CUrl('zabbix.php'))->setArgument('action', 'vmware.monitoring.list')->setArgument('tab', 'hypervisors')
+		->setArgument('search', 'esx')->setArgument('sort', 'build')->setArgument('sortorder', ZBX_SORT_UP)
+]]))->getOutput();
+check(preg_match_all('/<th[ >]/', $all) === 12 && preg_match_all('/<td[ >]/', $all) === 12,
+	'The combined list adds a vCenter column');
+check(str_contains($all, '&lt;b&gt;vc&lt;/b&gt;') && !str_contains($all, '<b>vc'), 'vCenter names are escaped');
+check(str_contains($all, 'search=esx&amp;sort=build&amp;sortorder=DESC') && str_contains($all, 'page=3')
+	&& !str_contains($all, 'data-vmware-monitoring-page'), 'Sort and page links keep the tab and search in the URL');
 $data['sort'] = 'hypervisors'; $data['sortorder'] = ZBX_SORT_DOWN;
 $content = (new CView('vmware.monitoring.list.content', $data))->getOutput();
 check(str_contains($content, 'arrow-down') && str_contains($content, 'sort=hypervisors&amp;sortorder=ASC'),

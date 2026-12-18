@@ -156,6 +156,31 @@ namespace {
 		CWebUser::$data['userid'] = '2';
 		Collector::collectVCenterMetrics($vcenters);
 		check(count(API::$calls) === 4 * $cold_calls, 'Metrics remain isolated per user');
+		$names = array_column($vcenters, 'name', 'hostid');
+		foreach (['1000' => '9999999', '1001' => '24280767'] as $hostid => $build) {
+			API::$items[] = ['itemid' => count(API::$items) + 1, 'hostid' => (string) $hostid,
+				'key_' => 'vmware.hv.fullname[{$VMWARE.URL},{$VMWARE.HV.UUID}]', 'value_type' => ITEM_VALUE_TYPE_STR,
+				'lastclock' => time(), 'lastvalue' => 'VMware ESXi build-'.$build];
+		}
+		API::$calls = []; DB::$calls = [];
+		$page = Collector::allHypervisorsPage($names, 1, 50);
+		check($page['total'] === 250 && $page['pages'] === 5 && count($page['rows']) === 50,
+			'Hypervisors of every vCenter share one paginated list without virtual machines');
+		check($page['rows'][0]['vcenter'] === 'VC 1' && $page['rows'][0]['vcenter_hostid'] === '1'
+			&& $page['rows'][0]['name'] === 'hv 0', 'The default order is vCenter, then hypervisor name');
+		check(count(API::$calls) <= 5 && count(DB::$calls) === 2, 'The combined list is batched, not queried per vCenter');
+		$page = Collector::allHypervisorsPage($names, 1, 50, '', 'vcenter', ZBX_SORT_DOWN);
+		check($page['rows'][0]['vcenter'] === 'VC 17', 'vCenter names sort naturally in both directions');
+		$page = Collector::allHypervisorsPage($names, 1, 50, 'vc 17');
+		check($page['total'] === 14 && array_unique(array_column($page['rows'], 'vcenter')) === ['VC 17'],
+			'Searching matches the vCenter name');
+		foreach (['ASC' => ['1000', '1001'], 'DESC' => ['1001', '1000']] as $direction => $expected) {
+			$page = Collector::allHypervisorsPage($names, 1, 2, '', 'build', $direction);
+			check(array_column($page['rows'], 'hostid') === $expected, 'Builds sort numerically and missing builds stay last');
+		}
+		$page = Collector::allHypervisorsPage(['3' => 'VC 3'], 1, 50);
+		check(array_unique(array_column($page['rows'], 'vcenter_hostid')) === ['3'], 'The vCenter filter limits the list');
+		check(Collector::allHypervisorsPage([], 1, 50)['total'] === 0, 'An empty scope has no hypervisors');
 		API::$calls = []; API::$problems = [];
 		check(Collector::problemsByHosts(['1000']) === [], 'No problems remain empty');
 		check(count(API::$calls) === 1, 'Healthy environments do not need a trigger query');
